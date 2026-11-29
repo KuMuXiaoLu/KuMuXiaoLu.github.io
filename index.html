@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>爱心弹窗</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #111111; font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; }
+  #stage { position: fixed; inset: 0; }
+  .note {
+    position: absolute;
+    border-radius: 10px;
+    padding: 7px 9px;
+    font-size: 12px;
+    line-height: 1.25;
+    max-width: 46vw;
+    text-align: center;
+    word-break: break-all;
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.5);
+    transition: opacity .35s ease, transform .35s ease;
+    box-shadow: 0 2px 6px rgba(0,0,0,.35);
+    white-space: nowrap;
+  }
+  .note.on { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  #hint {
+    position: fixed; left: 0; right: 0; bottom: 18px;
+    text-align: center; color: #888; font-size: 13px;
+    pointer-events: none; letter-spacing: 1px;
+  }
+</style>
+</head>
+<body>
+  <div id="stage"></div>
+  <div id="hint">点按屏幕重新播放</div>
+
+<script>
+// ===== 文案与配色（沿用 Python 版） =====
+const TIPS_HEART = [
+  '多喝水哦~', '保持微笑呀', '每天都要元气满满', '记得吃水果', '保持好心情',
+  '好好爱自己', '我想你了', '梦想成真', '期待下一次见面', '金榜题名',
+  '顺顺利利', '早点休息', '愿所有烦恼都消失', '别熬夜', '今天过得开心嘛', '天冷了，多穿衣服'
+];
+const TIPS_RANDOM = [
+  '多喝水哦~', '保持微笑', '每天都要元气满满', '保持好心情', '好好爱自己',
+  '梦想成真', '期待见面', '早点休息', '愿所有烦恼都消失', '别熬夜',
+  '愿你有开心的人和事', '爱笑', '爱自己', '要快乐', '要健康', '要平安',
+  '想发财', '要幸福', '暴富', '暴瘦', '好运连连', '心想事成',
+  '天天开心', '笑口常开', '平安喜乐', '万事顺意', '前程似锦'
+];
+// [底色, 文字色]
+const BG_HEART = [
+  ['#FFB6C1', '#222'], ['#ADD8E6', '#222'], ['#90EE90', '#222'], ['#E6E6FA', '#222'],
+  ['#FFFACD', '#222'], ['#DDA0DD', '#fff'], ['#F08080', '#fff'], ['#FFE4C4', '#222'],
+  ['#7FFFD4', '#222'], ['#FFE4E1', '#222'], ['#F0FFF0', '#222'], ['#FFF0F5', '#222'], ['#FDF5E6', '#222']
+];
+const BG_RANDOM = [
+  ['#FFB6C1', '#222'], ['#ADD8E6', '#222'], ['#90EE90', '#222'], ['#E6E6FA', '#222'],
+  ['#FFFACD', '#222'], ['#DDA0DD', '#fff'], ['#F08080', '#fff'], ['#FFE4C4', '#222'],
+  ['#7FFFD4', '#222'], ['#FFE4E1', '#222'], ['#F0FFF0', '#222'], ['#FFDAB9', '#222'],
+  ['#B0E0E6', '#222'], ['#E0FFFF', '#222'], ['#98FB98', '#222'], ['#D8BFD8', '#222'],
+  ['#F5DEB3', '#222'], ['#FFDEAD', '#222']
+];
+
+const stage = document.getElementById('stage');
+let timers = [];
+
+function rand(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+
+function heartPoint(t) {
+  const x = 16 * Math.pow(Math.sin(t), 3);
+  const y = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t));
+  return [x, y];
+}
+
+function clearStage() {
+  timers.forEach(clearTimeout);
+  timers = [];
+  stage.innerHTML = '';
+}
+
+function makeNote(x, y, tips, colors, delay) {
+  const [bg, fg] = rand(colors);
+  const el = document.createElement('div');
+  el.className = 'note';
+  el.style.left = x + 'px';
+  el.style.top = y + 'px';
+  el.style.background = bg;
+  el.style.color = fg;
+  el.textContent = rand(tips);
+  stage.appendChild(el);
+  timers.push(setTimeout(() => el.classList.add('on'), delay));
+}
+
+// ===== 阶段一：爱心轮廓 =====
+function buildHeart() {
+  clearStage();
+  const w = window.innerWidth, h = window.innerHeight;
+  const cx = w / 2, cy = h / 2;
+  const scale = Math.min(w, h) * 0.021;
+  const step = w < 600 ? 10 : 6;
+
+  const pts = [];
+  for (let i = 0; i < 628; i += step) {
+    const t = i / 100;
+    const [bx, by] = heartPoint(t);
+    pts.push([cx + bx * scale, cy + by * scale]);
+  }
+  pts.forEach(([x, y], i) => makeNote(x, y, TIPS_HEART, BG_HEART, i * 40));
+
+  // 停留后进入随机铺满阶段
+  timers.push(setTimeout(buildRandom, pts.length * 40 + 2500));
+}
+
+// ===== 阶段二：随机铺满 =====
+function buildRandom() {
+  clearStage();
+  const w = window.innerWidth, h = window.innerHeight;
+  const count = w < 600 ? 100 : 150;
+  for (let i = 0; i < count; i++) {
+    const x = 60 + Math.random() * (w - 120);
+    const y = 60 + Math.random() * (h - 120);
+    makeNote(x, y, TIPS_RANDOM, BG_RANDOM, i * 80);
+  }
+}
+
+document.addEventListener('click', buildHeart);
+window.addEventListener('load', buildHeart);
+</script>
+</body>
+</html>
+<!-- （注：内容由AI生成） -->
